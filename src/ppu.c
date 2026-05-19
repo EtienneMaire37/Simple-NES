@@ -178,28 +178,11 @@ uint8_t ppu_read_palette(PPU* ppu, PALETTE_BG_SPRITE background_sprite, uint8_t 
     return ppu_read_byte(ppu, (0x3f00 | (((uint16_t)background_sprite & 0b1) << 4) | ((palette_number & 0b11) << 2) | (index & 0b11))) & 0b111111;
 }
 
-void ppu_load_palette(PPU* ppu, char* path_to_palette)
+void ppu_load_palette(PPU* ppu, const unsigned char* palette_data)
 {
-    printf("Loading palette \"%s\"\n", path_to_palette);
+    printf("Loading palette from data...\n");
 
-    FILE* f = fopen(path_to_palette, "rb");
-
-    if (f == NULL)
-    {
-        printf("Couldn't load palette.\n");
-        return;
-    }
-
-    if (fread(&ppu->ntsc_palette[0], 192, 1, f) != 1)
-    {
-        printf("Couldn't load palette.\n");
-        fclose(f);
-        return;
-    }
-
-    fclose(f);
-
-    printf("Loading successful\n");
+    memcpy(ppu->ntsc_palette, palette_data, 192);
 }
 
 uint8_t ppu_read_pattern_table_plane_0(PPU* ppu, PATTERN_TABLE_SIDE side, uint8_t tile, uint8_t off_y)

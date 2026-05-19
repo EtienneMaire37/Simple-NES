@@ -4,6 +4,7 @@
 #include "ppu.h"
 #include "nes.h"
 #include "emulation.h"
+#include "palettes.h"
 
 #include <string.h>
 #include <stdio.h>
@@ -12,10 +13,6 @@
 
 #define NES_ASPECT_RATIO    (256.f / 240.f)
 
-// TODO: Embed those in the executable and remove those messy relative paths
-char* palettes[5] =
-{"../../palettes/ntsc.pal", "../../palettes/cd.pal", "../../palettes/cd_fbx.pal",
-    "../../palettes/nes_classic.pal", "../../palettes/yuv.pal"};
 uint8_t palette_number = 2;
 
 int main(int argc, char** argv)
@@ -169,7 +166,7 @@ int main(int argc, char** argv)
         if (palette_pressed == 1)
         {
             palette_number++;
-            palette_number %= 5;
+            palette_number %= sizeof(palettes) / sizeof(palettes[0]);
             ppu_load_palette(&nes.ppu, palettes[palette_number]);
             // printf("Switched to palette \"%s\"\n", palettes[palette_number]);
         }

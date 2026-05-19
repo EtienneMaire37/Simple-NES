@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.15)
-project(simple_nes C)
+project(simple-nes C)
 
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
 
@@ -25,6 +25,7 @@ file(GLOB SOURCES ${SRC_DIR}/main.c ${SRC_DIR}/nes.c ${SRC_DIR}/ppu.c ${SRC_DIR}
 add_executable(simple-nes ${SOURCES})
 
 target_link_libraries(simple-nes csfml-graphics csfml-window csfml-system)
+target_include_directories(simple-nes PRIVATE ${SRC_DIR})
 
 set_target_properties(simple-nes PROPERTIES
     RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/${BIN_DIR}

@@ -158,7 +158,7 @@ void ppu_reset(PPU* ppu);
 void ppu_power_up(PPU* ppu);
 uint8_t ppu_read_byte(PPU* ppu, uint16_t address);
 void ppu_write_byte(PPU* ppu, uint16_t address, uint8_t byte);
-void ppu_load_palette(PPU* ppu, char* path_to_palette);
+void ppu_load_palette(PPU* ppu, const unsigned char* palette_data);
 uint8_t ppu_read_palette(PPU* ppu, PALETTE_BG_SPRITE background_sprite, uint8_t palette_number, uint8_t index);
 uint8_t ppu_read_pattern_table_plane_0(PPU* ppu, PATTERN_TABLE_SIDE side, uint8_t tile, uint8_t off_y);
 uint8_t ppu_read_pattern_table_plane_1(PPU* ppu, PATTERN_TABLE_SIDE side, uint8_t tile, uint8_t off_y);
