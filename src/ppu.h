@@ -3,6 +3,8 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+typedef struct NES NES;
+
 typedef enum NAMETABLE_MIRRORING
 {
     MR_HORIZONTAL = 0,
@@ -140,6 +142,7 @@ typedef struct RP_2C02_PPU
     uint8_t screen_buffer[256 * 240 * 4];
 
     uint8_t io_open_bus;
+    int io_open_bus_decay[8];
 
     bool frame_finished;
     bool can_nmi;
@@ -167,3 +170,4 @@ uint8_t ppu_read_pattern_table_plane_1(PPU* ppu, PATTERN_TABLE_SIDE side, uint8_
 uint8_t ppu_read_pattern_table(PPU* ppu, PATTERN_TABLE_SIDE side, uint8_t tile, uint8_t off_x, uint8_t off_y);
 uint8_t ppu_read_nametable(PPU* ppu, uint8_t nametable, uint16_t bg_tile);
 void ppu_cycle(PPU* ppu);
+void ppu_reset_io_open_bus_decay(PPU* ppu, uint8_t mask);

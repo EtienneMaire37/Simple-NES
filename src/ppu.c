@@ -23,6 +23,9 @@ void ppu_reset(PPU* ppu)
     ppu->can_nmi = true;
 
     ppu->horizontal_increment = ppu->vertical_increment = false;
+
+    ppu->io_open_bus = 0;
+    memset(ppu->io_open_bus_decay, 0, sizeof(ppu->io_open_bus_decay));
 }
 
 void ppu_power_up(PPU* ppu)
@@ -39,6 +42,25 @@ void ppu_power_up(PPU* ppu)
         0x09, 0x01, 0x34, 0x03, 0x00, 0x04, 0x00, 0x14, 0x08, 0x3A, 0x00, 0x02, 0x00, 0x20, 0x2C, 0x08
     };
     memcpy(&ppu->palette_ram, &power_up_palette, sizeof(power_up_palette));
+}
+
+void ppu_reset_io_open_bus_decay(PPU* ppu, uint8_t mask)
+{
+    for (uint8_t i = 0; i < 8; i++)
+    {
+        if (mask & (1 << i))
+            ppu->io_open_bus_decay[i] = 0;
+    }
+}
+
+static inline void ppu_io_open_bus_cycle(PPU* ppu)
+{
+    for (uint8_t i = 0; i < 8; i++)
+    {
+        if (ppu->io_open_bus_decay[i] >= ((ppu->nes->system == TV_NTSC ? NTSC_MASTER_FREQUENCY : PAL_MASTER_FREQUENCY) / (ppu->nes->system == TV_NTSC ? 4 : 5)) / 4) // * Decay in 250ms
+            ppu->io_open_bus &= ~(1 << i);
+        ppu->io_open_bus_decay[i]++;
+    }
 }
 
 uint8_t ppu_read_byte(PPU* ppu, uint16_t address)
@@ -615,4 +637,6 @@ void ppu_cycle(PPU* ppu)
                 ppu->cycle++;
         }
     }
+
+    ppu_io_open_bus_cycle(ppu);
 }

@@ -53,6 +53,7 @@ uint8_t cpu_read_byte(CPU* cpu, uint16_t address)
                     cpu->nmi = false;
                 if (cpu->nes->ppu.scanline == 241 && cpu->nes->ppu.cycle == 0)
                     cpu->nes->ppu.can_nmi = false;
+                ppu_reset_io_open_bus_decay(&cpu->nes->ppu, 0xe0);
                 cpu->nes->ppu.io_open_bus = (tmp & 0xe0) | (cpu->nes->ppu.io_open_bus & 0x1f);
                 return cpu->nes->ppu.io_open_bus;
             case 0x2003:    // OAMADDR
@@ -88,6 +89,8 @@ uint8_t cpu_read_byte(CPU* cpu, uint16_t address)
                 else
                     *(uint16_t*)&cpu->nes->ppu.v += 1 + cpu->nes->ppu.PPUCTRL.address_increment * 31;
 
+                // TODO: Only refresh bits that weren't open bus already
+                ppu_reset_io_open_bus_decay(&cpu->nes->ppu, 0xff);
                 cpu->nes->ppu.io_open_bus = tmp;
 
                 return tmp;
@@ -177,6 +180,7 @@ void cpu_write_byte(CPU* cpu, uint16_t address, uint8_t value)
                 cpu_write_byte(cpu, (address & 7) + 0x2000, value);
                 return;
             }
+            ppu_reset_io_open_bus_decay(&cpu->nes->ppu, 0xff);
             cpu->nes->ppu.io_open_bus = value;
             switch (address)
             {
