@@ -1,4 +1,5 @@
 #include "rp_2a03_apu.h"
+#include "rp_2a03_cpu.h"
 #include "nes.h"
 
 bool audio_initialised = false, audio_destroyed = false;
@@ -153,7 +154,7 @@ void apu_cycle(APU* apu)
                 apu_quarter_frame(apu);
         }
     }
-    else
+    else        // 4 step sequence
     {
         if (apu->nes->system == TV_NTSC)
         {

@@ -118,6 +118,7 @@ void cpu_write_byte(CPU* cpu, uint16_t address, uint8_t value);
 uint16_t cpu_read_word(CPU* cpu, uint16_t address);
 void cpu_write_word(CPU* cpu, uint16_t address, uint16_t value);
 void cpu_cycle(CPU* cpu);
+void cpu_throw_interrupt(CPU* cpu, uint16_t handler_address, uint16_t return_address, bool b_flag, bool nmi);
 
 void BIT(CPU* cpu);
 void CMP(CPU* cpu);

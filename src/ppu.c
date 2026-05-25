@@ -32,13 +32,13 @@ void ppu_power_up(PPU* ppu)
     *(uint16_t*)&ppu->v = 0;
     ppu_reset(ppu);
 
-    // From https://github.com/christopherpow/nes-test-roms/blob/master/blargg_ppu_tests_2005.09.15b/source/power_up_palette.asm
+    // * From https://github.com/christopherpow/nes-test-roms/blob/master/blargg_ppu_tests_2005.09.15b/source/power_up_palette.asm
     uint8_t power_up_palette[32] =
     {
         0x09, 0x01, 0x00, 0x01, 0x00, 0x02, 0x02, 0x0D, 0x08, 0x10, 0x08, 0x24, 0x00, 0x00, 0x04, 0x2C,
         0x09, 0x01, 0x34, 0x03, 0x00, 0x04, 0x00, 0x14, 0x08, 0x3A, 0x00, 0x02, 0x00, 0x20, 0x2C, 0x08
     };
-    memcpy(&ppu->palette_ram, &power_up_palette, 32);
+    memcpy(&ppu->palette_ram, &power_up_palette, sizeof(power_up_palette));
 }
 
 uint8_t ppu_read_byte(PPU* ppu, uint16_t address)
@@ -64,8 +64,10 @@ uint8_t ppu_read_byte(PPU* ppu, uint16_t address)
 
         case MP_AxROM:
             return ppu->nes->CHR_ROM_data[address % ppu->nes->CHR_ROM_size];
+
+        default:
+            return ppu->io_open_bus;
         }
-        return 0;
     }
 
     if (address < 0x3f00)
@@ -94,9 +96,11 @@ uint8_t ppu_read_byte(PPU* ppu, uint16_t address)
 
     if (address == 0x3f10)
         return ppu->palette_ram[0];
-
     ppu->last_read = ppu_read_byte(ppu, address - 0x1000);
-    return ppu->palette_ram[(address - 0x3f00) % 32];
+    uint8_t idx = (address - 0x3f00) % 32;
+    if ((idx & 3) == 0 && (idx & 0x10))
+        idx = (idx & 0xf);
+    return (ppu->io_open_bus & 0xc0) | ((ppu->palette_ram[idx] & (ppu->PPUMASK.grayscale ? 0x30 : 0x3f)));
 }
 
 void ppu_write_byte(PPU* ppu, uint16_t address, uint8_t byte)
@@ -167,10 +171,11 @@ void ppu_write_byte(PPU* ppu, uint16_t address, uint8_t byte)
         return;
     }
 
-    if (address == 0x3f10)
-        ppu->palette_ram[0] = byte;
-    else
-        ppu->palette_ram[(address - 0x3f00) % 32] = byte;
+    uint8_t idx = (address - 0x3f00) % 32;
+    if ((idx & 3) == 0 && (idx & 0x10))
+        idx = (idx & 0xf);
+
+    ppu->palette_ram[idx] = (byte & 0x3f);
 }
 
 uint8_t ppu_read_palette(PPU* ppu, PALETTE_BG_SPRITE background_sprite, uint8_t palette_number, uint8_t index)

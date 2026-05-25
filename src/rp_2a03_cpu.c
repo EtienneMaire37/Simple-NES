@@ -34,15 +34,17 @@ uint8_t cpu_read_byte(CPU* cpu, uint16_t address)
 
     if (address < 0x4020)
     {
-        if (address < 0x2008)   // PPU Registers
+        if (address <= 0x3fff)   // PPU Registers
         {
+            if (address >= 0x2008)
+                return cpu_read_byte(cpu, (address & 7) + 0x2000);
             uint8_t tmp;
             switch (address)
             {
             case 0x2000:    // PPUCTRL
-                return 0;
+                return cpu->nes->ppu.io_open_bus;
             case 0x2001:    // PPUMASK
-                return 0;
+                return cpu->nes->ppu.io_open_bus;
             case 0x2002:    // PPUSTATUS
                 cpu->nes->ppu.w = 0;
                 tmp = *(uint8_t*)&cpu->nes->ppu.PPUSTATUS;
@@ -51,9 +53,10 @@ uint8_t cpu_read_byte(CPU* cpu, uint16_t address)
                     cpu->nmi = false;
                 if (cpu->nes->ppu.scanline == 241 && cpu->nes->ppu.cycle == 0)
                     cpu->nes->ppu.can_nmi = false;
-                return tmp;
+                cpu->nes->ppu.io_open_bus = (tmp & 0xe0) | (cpu->nes->ppu.io_open_bus & 0x1f);
+                return cpu->nes->ppu.io_open_bus;
             case 0x2003:    // OAMADDR
-                return 0;
+                return cpu->nes->ppu.io_open_bus;
             case 0x2004:    // OAMDATA
                 // if (ppu_is_rendering(&cpu->nes->ppu) && cpu->nes->ppu.cycle >= 1 && cpu->nes->ppu.cycle <= 64)
                 //     return 0xff;
@@ -70,9 +73,9 @@ uint8_t cpu_read_byte(CPU* cpu, uint16_t address)
 				}
                 return cpu->nes->ppu.oam_memory[cpu->nes->ppu.OAMADDR];
             case 0x2005:    // PPUSCROLL
-                return 0;
+                return cpu->nes->ppu.io_open_bus;
             case 0x2006:    // PPUADDR
-                return 0;
+                return cpu->nes->ppu.io_open_bus;
             case 0x2007:    // PPUDATA
                 tmp = cpu->nes->ppu.last_read;
                 uint8_t read_buffer = ppu_read_byte(&cpu->nes->ppu, *(uint16_t*)&cpu->nes->ppu.v);
@@ -84,6 +87,8 @@ uint8_t cpu_read_byte(CPU* cpu, uint16_t address)
                     cpu->nes->ppu.horizontal_increment = cpu->nes->ppu.vertical_increment = true;
                 else
                     *(uint16_t*)&cpu->nes->ppu.v += 1 + cpu->nes->ppu.PPUCTRL.address_increment * 31;
+
+                cpu->nes->ppu.io_open_bus = tmp;
 
                 return tmp;
             }
@@ -165,8 +170,14 @@ void cpu_write_byte(CPU* cpu, uint16_t address, uint8_t value)
 
     if (address < 0x4020)
     {
-        if (address < 0x2008)   // PPU Registers
+        if (address <= 0x3fff)   // PPU Registers
         {
+            if (address >= 0x2008)
+            {
+                cpu_write_byte(cpu, (address & 7) + 0x2000, value);
+                return;
+            }
+            cpu->nes->ppu.io_open_bus = value;
             switch (address)
             {
             case 0x2000:    // PPUCTRL
@@ -309,7 +320,7 @@ void cpu_write_byte(CPU* cpu, uint16_t address, uint8_t value)
             return;
         }
 
-        if (address == 0x4016)  // APU Status
+        if (address == 0x4017)  // APU Status
         {
             cpu->nes->apu.sequencer_mode = (value >> 7);
             cpu->nes->apu.irq_inhibit = ((value >> 6) & 1);
@@ -552,8 +563,9 @@ void cpu_cycle(CPU* cpu)
             LOG("0x%x | 0x%x : ", cpu->PC, opcode);
             if (instruction.instruction_handler == NULL)
             {
-                printf("Invalid or illegal instruction\r");
+                // printf("Invalid or illegal instruction\r");
                 cpu->cycle = 1;
+                cpu->PC++; // * Assume all NOPs
                 return;
             }
             cpu->addressing_mode = instruction.addressing_mode;
@@ -1627,12 +1639,12 @@ void BRK(CPU* cpu)
 
     if (cpu->nmi_requested)
     {
-        cpu_throw_interrupt(cpu, cpu_read_word(cpu, CPU_NMI_VECTOR), cpu->PC + 2, true, false);
+        cpu_throw_interrupt(cpu, cpu_read_word(cpu, CPU_NMI_VECTOR), cpu->PC + 2, false, true);
         cpu->P.I = true;
         cpu->nmi_requested = false;
     }
     else
-        cpu_throw_interrupt(cpu, cpu_read_word(cpu, CPU_BRK_VECTOR), cpu->PC + 2, true, false);
+        cpu_throw_interrupt(cpu, cpu_read_word(cpu, CPU_BRK_VECTOR), cpu->PC + 2, true, true);
     cpu->PC--;
     cpu->nmi_last_requested = false;
 }
