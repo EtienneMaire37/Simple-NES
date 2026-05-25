@@ -196,6 +196,13 @@ void RTI(CPU* cpu);
 
 void NOP(CPU* cpu);
 
+// * Instructions that don't need to read the address in the first place
+// * Those need special handling in that they can't just not read again if a dummy read happened
+static inline bool opcode_require_dummy_read(CPU_INSTRUCTION instruction)
+{
+    return (instruction.instruction_handler == &STA || instruction.instruction_handler == &STX || instruction.instruction_handler == &STY);
+}
+
 static const CPU_INSTRUCTION cpu_instructions[256] =
 {
             /*     0xX0        */  /*     0xX1      */ /* 0xX2      */  /* 0xX3  */  /*     0xX4      */   /*     0xX5      */  /*     0xX6      */ /* 0xX7  */  /*     0xX8      */     /*     0xX9      */   /*     0xXA      */ /* 0xXB  */  /*    0xXC     */  /*     0xXD      */  /*     0xXE      */   /* 0xXF  */

@@ -169,6 +169,7 @@ static inline uint8_t _cpu_read_byte(CPU* cpu, uint16_t address)
 
 uint8_t cpu_read_byte(CPU* cpu, uint16_t address)
 {
+    if (address == 0x4015) return _cpu_read_byte(cpu, address);
     cpu->open_bus = _cpu_read_byte(cpu, address);
     return cpu->open_bus;
 }
@@ -508,8 +509,8 @@ uint16_t cpu_fetch_operands(CPU* cpu, CPU_INSTRUCTION instruction)
     case AM_ABS_X:
         tmp = cpu_read_word(cpu, cpu->PC + 1);
         cpu->page_boundary_crossed = ((tmp & 0xff00) != ((tmp + cpu->X) & 0xff00));
-        // ! SMB DOESNT WORK WITH THIS LINE UNCOMMENTED
-        // cpu_read_word(cpu, (tmp & 0xff00) + ((tmp + cpu->X) & 0xff)); // * Dummy read
+        if (cpu->page_boundary_crossed || opcode_require_dummy_read(instruction))
+            cpu_read_byte(cpu, (tmp & 0xff00) + ((tmp + cpu->X) & 0xff)); // * Dummy read
         return tmp + cpu->X;
     case AM_ABS_Y:
         tmp = cpu_read_word(cpu, cpu->PC + 1);
@@ -529,6 +530,8 @@ uint16_t cpu_fetch_operands(CPU* cpu, CPU_INSTRUCTION instruction)
         tmp1 = cpu_read_byte(cpu, cpu->PC + 1);
         tmp = cpu_read_byte(cpu, tmp1) + cpu_read_byte(cpu, ((tmp1 + 1) & 0xff)) * 256;
         cpu->page_boundary_crossed = ((tmp & 0xff00) != ((tmp + cpu->Y) & 0xff00));
+        if (cpu->page_boundary_crossed || opcode_require_dummy_read(instruction))
+            cpu_read_byte(cpu, (tmp & 0xff00) + ((tmp + cpu->Y) & 0xff)); // * Dummy read
         return tmp + cpu->Y;
     case AM_REL:
         tmp8 = cpu_read_byte(cpu, cpu->PC + 1);
