@@ -68,6 +68,8 @@ typedef struct RP_2A03_CPU
 
     uint32_t apu_counter;
 
+    uint8_t open_bus;
+
     NES* nes;
 } CPU;
 

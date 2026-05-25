@@ -16,6 +16,8 @@ void cpu_reset(CPU* cpu)
     cpu->nmi_latch = 0;
 
     cpu->cycle = 7;     // Detailled behaviour at https://www.nesdev.org/wiki/CPU_interrupts
+
+    cpu->open_bus = 0;
 }
 
 void cpu_power_up(CPU* cpu)
@@ -26,7 +28,7 @@ void cpu_power_up(CPU* cpu)
     cpu_reset(cpu);
 }
 
-uint8_t cpu_read_byte(CPU* cpu, uint16_t address)
+static inline uint8_t _cpu_read_byte(CPU* cpu, uint16_t address)
 {
     // 2KB Internal RAM
     if (address < 0x2000)
@@ -98,29 +100,32 @@ uint8_t cpu_read_byte(CPU* cpu, uint16_t address)
         }
 
         if (address == 0x4014)  // OAM DMA
-            return 0;
+            return cpu->open_bus;
 
         if (address == 0x4015)  // APU status
         {
             return *(uint8_t*)&cpu->nes->apu.status;
         }
 
-        if (address == 0x4016)  // Controller status
+        if (address == 0x4016)  // Controller status 1
         {
             uint8_t tmp = (cpu->nes->key_status >> 7);
             cpu->nes->key_status <<= 1;
             cpu->nes->key_status |= 1;
-            return (tmp & 1);
+            return (tmp & 1) | (cpu->open_bus & 0xe0);
         }
 
-        return 0;   // Unused for now
+        if (address == 0x4017)  // Controller status 2
+            return cpu->open_bus & 0xe0;
+
+        return cpu->open_bus;
     }
 
     switch (cpu->nes->mapper)
     {
     case MP_NROM:
         if (address < 0x6000)
-            return 0;
+            return cpu->open_bus;
         if (address < 0x8000)   // Family Basic only
             return cpu->nes->PRG_RAM_data[(address - 0x6000) % cpu->nes->PRG_RAM_size];
 
@@ -128,7 +133,7 @@ uint8_t cpu_read_byte(CPU* cpu, uint16_t address)
 
     case MP_MMC1:
         if (address < 0x6000)
-            return 0;
+            return cpu->open_bus;
 
         if (address < 0x8000)
             return cpu->nes->PRG_RAM_data[(address - 0x6000 + cpu->nes->selected_prgram_bank * 0x2000) % cpu->nes->PRG_RAM_size];
@@ -149,21 +154,29 @@ uint8_t cpu_read_byte(CPU* cpu, uint16_t address)
 
     case MP_UxROM:
         if (address < 0x8000)
-            return 0;
+            return cpu->open_bus;
         if (address < 0xc000)
             return cpu->nes->PRG_ROM_data[((address - 0x8000) + 0x4000 * cpu->nes->selected_prgrom_bank_0) % cpu->nes->PRG_ROM_size];
         return cpu->nes->PRG_ROM_data[((address - 0xc000) + cpu->nes->PRG_ROM_size - 0x4000) % cpu->nes->PRG_ROM_size];
     case MP_AxROM:
         if (address < 0x8000)
-            return 0;
+            return cpu->open_bus;
         return cpu->nes->PRG_ROM_data[((address - 0x8000) + 0x8000 * cpu->nes->selected_prgrom_bank_0) % cpu->nes->PRG_ROM_size];
     default:
-        return 0;
+        return cpu->open_bus;
     }
+}
+
+uint8_t cpu_read_byte(CPU* cpu, uint16_t address)
+{
+    cpu->open_bus = _cpu_read_byte(cpu, address);
+    return cpu->open_bus;
 }
 
 void cpu_write_byte(CPU* cpu, uint16_t address, uint8_t value)
 {
+    cpu->open_bus = value;
+
     // 2KB Internal RAM
     if (address < 0x2000)
     {
@@ -495,6 +508,8 @@ uint16_t cpu_fetch_operands(CPU* cpu, CPU_INSTRUCTION instruction)
     case AM_ABS_X:
         tmp = cpu_read_word(cpu, cpu->PC + 1);
         cpu->page_boundary_crossed = ((tmp & 0xff00) != ((tmp + cpu->X) & 0xff00));
+        // ! SMB DOESNT WORK WITH THIS LINE UNCOMMENTED
+        // cpu_read_word(cpu, (tmp & 0xff00) + ((tmp + cpu->X) & 0xff)); // * Dummy read
         return tmp + cpu->X;
     case AM_ABS_Y:
         tmp = cpu_read_word(cpu, cpu->PC + 1);
@@ -508,8 +523,8 @@ uint16_t cpu_fetch_operands(CPU* cpu, CPU_INSTRUCTION instruction)
         tmp = cpu_read_word(cpu, cpu->PC + 1);
         return (cpu_read_byte(cpu, (((tmp + 1) & 0xff) | (tmp & 0xff00))) << 8) | cpu_read_byte(cpu, tmp);
     case AM_X_IND:
-        tmp = ((cpu_read_byte(cpu, cpu->PC + 1) + cpu->X) & 0xff);
-        return (cpu_read_byte(cpu, (((tmp + 1) & 0xff) | (tmp & 0xff00))) << 8) | cpu_read_byte(cpu, tmp);
+        tmp = (cpu_read_byte(cpu, cpu->PC + 1) + cpu->X) & 0xff;
+        return (cpu_read_byte(cpu, ((tmp + 1) & 0xff)) << 8) | cpu_read_byte(cpu, tmp);
     case AM_IND_Y:
         tmp1 = cpu_read_byte(cpu, cpu->PC + 1);
         tmp = cpu_read_byte(cpu, tmp1) + cpu_read_byte(cpu, ((tmp1 + 1) & 0xff)) * 256;
@@ -553,7 +568,7 @@ void cpu_cycle(CPU* cpu)
     {
         if (cpu->dma)
         {
-            cpu->nes->ppu.oam_memory[(cpu->nes->ppu.OAMADDR + cpu->dma_counter) % 256] = cpu_read_byte(cpu, 0x100 * cpu->dma_page + cpu->dma_counter);
+            cpu_write_byte(cpu, 0x2004, cpu_read_byte(cpu, 0x100 * cpu->dma_page + cpu->dma_counter));
             cpu->dma_counter++;
             cpu->cycle = 2;
             if (cpu->dma_counter == 0)
@@ -564,7 +579,7 @@ void cpu_cycle(CPU* cpu)
             uint8_t opcode = cpu_read_byte(cpu, cpu->PC);
             CPU_INSTRUCTION instruction = cpu_instructions[opcode];
             cpu->operand_address = cpu_fetch_operands(cpu, instruction);
-            LOG("0x%x | 0x%x : ", cpu->PC, opcode);
+            LOG("%#4x | %#2x : ", cpu->PC, opcode);
             if (instruction.instruction_handler == NULL)
             {
                 // printf("Invalid or illegal instruction\r");
@@ -908,6 +923,7 @@ void ASL(CPU* cpu)
     LOG("ASL");
 
     uint8_t tmp = (cpu->addressing_mode == AM_A ? cpu->A : cpu_read_byte(cpu, cpu->operand_address));
+    uint8_t original_value = tmp;
 
     cpu->P.C = (tmp >> 7);
     tmp <<= 1;
@@ -918,7 +934,10 @@ void ASL(CPU* cpu)
     if (cpu->addressing_mode == AM_A)
         cpu->A = tmp;
     else
+    {
+        cpu_write_byte(cpu, cpu->operand_address, original_value);
         cpu_write_byte(cpu, cpu->operand_address, tmp);
+    }
 
     switch(cpu->addressing_mode)
     {
@@ -945,6 +964,7 @@ void LSR(CPU* cpu)
     LOG("LSR");
 
     uint8_t tmp = (cpu->addressing_mode == AM_A ? cpu->A : cpu_read_byte(cpu, cpu->operand_address));
+    uint8_t original_value = tmp;
 
     cpu->P.C = (tmp & 1);
     tmp >>= 1;
@@ -955,7 +975,10 @@ void LSR(CPU* cpu)
     if (cpu->addressing_mode == AM_A)
         cpu->A = tmp;
     else
+    {
+        cpu_write_byte(cpu, cpu->operand_address, original_value);
         cpu_write_byte(cpu, cpu->operand_address, tmp);
+    }
 
     switch(cpu->addressing_mode)
     {
@@ -982,6 +1005,7 @@ void ROL(CPU* cpu)
     LOG("ROL");
 
     uint8_t tmp = (cpu->addressing_mode == AM_A ? cpu->A : cpu_read_byte(cpu, cpu->operand_address));
+    uint8_t original_value = tmp;
 
     uint8_t tmp_c = cpu->P.C;
     cpu->P.C = (tmp >> 7);
@@ -994,7 +1018,10 @@ void ROL(CPU* cpu)
     if (cpu->addressing_mode == AM_A)
         cpu->A = tmp;
     else
+    {
+        cpu_write_byte(cpu, cpu->operand_address, original_value);
         cpu_write_byte(cpu, cpu->operand_address, tmp);
+    }
 
     switch(cpu->addressing_mode)
     {
@@ -1021,6 +1048,7 @@ void ROR(CPU* cpu)
     LOG("ROR");
 
     uint8_t tmp = (cpu->addressing_mode == AM_A ? cpu->A : cpu_read_byte(cpu, cpu->operand_address));
+    uint8_t original_value = tmp;
 
     uint8_t tmp_c = cpu->P.C;
     cpu->P.C = (tmp & 1);
@@ -1033,7 +1061,10 @@ void ROR(CPU* cpu)
     if (cpu->addressing_mode == AM_A)
         cpu->A = tmp;
     else
+    {
+        cpu_write_byte(cpu, cpu->operand_address, original_value);
         cpu_write_byte(cpu, cpu->operand_address, tmp);
+    }
 
     switch(cpu->addressing_mode)
     {
@@ -1149,6 +1180,7 @@ void DEC(CPU* cpu)
 
     uint8_t tmp = cpu_read_byte(cpu, cpu->operand_address) - 1;
 
+    cpu_write_byte(cpu, cpu->operand_address, tmp + 1);
     cpu_write_byte(cpu, cpu->operand_address, tmp);
 
     cpu->P.N = (tmp >> 7);
@@ -1177,6 +1209,7 @@ void INC(CPU* cpu)
 
     uint8_t tmp = cpu_read_byte(cpu, cpu->operand_address) + 1;
 
+    cpu_write_byte(cpu, cpu->operand_address, tmp - 1);
     cpu_write_byte(cpu, cpu->operand_address, tmp);
 
     cpu->P.N = (tmp >> 7);
@@ -1622,8 +1655,10 @@ void JSR(CPU* cpu)
     LOG("JSR");
 
     cpu_push_word(cpu, cpu->PC + 2);    // Last byte of JSR because RTS will offset the return address
+    cpu_read_byte(cpu, cpu->PC + 2);
 
-    cpu->PC = cpu->operand_address - 3;
+    // * JSR loads the high byte of the operand after pushing the return address on the stack
+    cpu->PC = ((cpu->operand_address & 0xff) | ((uint16_t)cpu->open_bus << 8)) - 3;
 
     cpu->cycle = 6;
 }
