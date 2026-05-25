@@ -1526,11 +1526,19 @@ void BPL(CPU* cpu)
 
     cpu->cycle = 2;
 
+    // * "The third CPU cycle of branch instructions should dummy read from the byte following the operand."
+    cpu_read_byte(cpu, cpu->PC + 2);
+
     if (!cpu->P.N)
     {
         cpu->cycle++;
         if (((cpu->PC + 2) & 0xff00) != ((cpu->operand_address + 2) & 0xff00))
+        {
+            // * "The fourth CPU cycle of branch instructions (if the branch crosses a page boundary)
+            // * should dummy read from the location of the PC before correcting the high byte."
             cpu->cycle++;
+            cpu_read_byte(cpu, ((cpu->operand_address + 2) & 0x00ff) | ((cpu->PC + 2) & 0xff00));
+        }
         cpu->PC = cpu->operand_address;
     }
 }
@@ -1541,11 +1549,19 @@ void BMI(CPU* cpu)
 
     cpu->cycle = 2;
 
+    // * "The third CPU cycle of branch instructions should dummy read from the byte following the operand."
+    cpu_read_byte(cpu, cpu->PC + 2);
+
     if (cpu->P.N)
     {
         cpu->cycle++;
         if (((cpu->PC + 2) & 0xff00) != ((cpu->operand_address + 2) & 0xff00))
+        {
+            // * "The fourth CPU cycle of branch instructions (if the branch crosses a page boundary)
+            // * should dummy read from the location of the PC before correcting the high byte."
             cpu->cycle++;
+            cpu_read_byte(cpu, ((cpu->operand_address + 2) & 0x00ff) | ((cpu->PC + 2) & 0xff00));
+        }
         cpu->PC = cpu->operand_address;
     }
 }
@@ -1556,11 +1572,19 @@ void BVC(CPU* cpu)
 
     cpu->cycle = 2;
 
+    // * "The third CPU cycle of branch instructions should dummy read from the byte following the operand."
+    cpu_read_byte(cpu, cpu->PC + 2);
+
     if (!cpu->P.V)
     {
         cpu->cycle++;
         if (((cpu->PC + 2) & 0xff00) != ((cpu->operand_address + 2) & 0xff00))
+        {
+            // * "The fourth CPU cycle of branch instructions (if the branch crosses a page boundary)
+            // * should dummy read from the location of the PC before correcting the high byte."
             cpu->cycle++;
+            cpu_read_byte(cpu, ((cpu->operand_address + 2) & 0x00ff) | ((cpu->PC + 2) & 0xff00));
+        }
         cpu->PC = cpu->operand_address;
     }
 }
@@ -1571,11 +1595,19 @@ void BVS(CPU* cpu)
 
     cpu->cycle = 2;
 
+    // * "The third CPU cycle of branch instructions should dummy read from the byte following the operand."
+    cpu_read_byte(cpu, cpu->PC + 2);
+
     if (cpu->P.V)
     {
         cpu->cycle++;
         if (((cpu->PC + 2) & 0xff00) != ((cpu->operand_address + 2) & 0xff00))
+        {
+            // * "The fourth CPU cycle of branch instructions (if the branch crosses a page boundary)
+            // * should dummy read from the location of the PC before correcting the high byte."
             cpu->cycle++;
+            cpu_read_byte(cpu, ((cpu->operand_address + 2) & 0x00ff) | ((cpu->PC + 2) & 0xff00));
+        }
         cpu->PC = cpu->operand_address;
     }
 }
@@ -1586,11 +1618,19 @@ void BCC(CPU* cpu)
 
     cpu->cycle = 2;
 
+    // * "The third CPU cycle of branch instructions should dummy read from the byte following the operand."
+    cpu_read_byte(cpu, cpu->PC + 2);
+
     if (!cpu->P.C)
     {
         cpu->cycle++;
         if (((cpu->PC + 2) & 0xff00) != ((cpu->operand_address + 2) & 0xff00))
+        {
+            // * "The fourth CPU cycle of branch instructions (if the branch crosses a page boundary)
+            // * should dummy read from the location of the PC before correcting the high byte."
             cpu->cycle++;
+            cpu_read_byte(cpu, ((cpu->operand_address + 2) & 0x00ff) | ((cpu->PC + 2) & 0xff00));
+        }
         cpu->PC = cpu->operand_address;
     }
 }
@@ -1601,11 +1641,19 @@ void BCS(CPU* cpu)
 
     cpu->cycle = 2;
 
+    // * "The third CPU cycle of branch instructions should dummy read from the byte following the operand."
+    cpu_read_byte(cpu, cpu->PC + 2);
+
     if (cpu->P.C)
     {
         cpu->cycle++;
         if (((cpu->PC + 2) & 0xff00) != ((cpu->operand_address + 2) & 0xff00))
+        {
+            // * "The fourth CPU cycle of branch instructions (if the branch crosses a page boundary)
+            // * should dummy read from the location of the PC before correcting the high byte."
             cpu->cycle++;
+            cpu_read_byte(cpu, ((cpu->operand_address + 2) & 0x00ff) | ((cpu->PC + 2) & 0xff00));
+        }
         cpu->PC = cpu->operand_address;
     }
 }
@@ -1616,11 +1664,19 @@ void BNE(CPU* cpu)
 
     cpu->cycle = 2;
 
+    // * "The third CPU cycle of branch instructions should dummy read from the byte following the operand."
+    cpu_read_byte(cpu, cpu->PC + 2);
+
     if (!cpu->P.Z)
     {
         cpu->cycle++;
         if (((cpu->PC + 2) & 0xff00) != ((cpu->operand_address + 2) & 0xff00))
+        {
+            // * "The fourth CPU cycle of branch instructions (if the branch crosses a page boundary)
+            // * should dummy read from the location of the PC before correcting the high byte."
             cpu->cycle++;
+            cpu_read_byte(cpu, ((cpu->operand_address + 2) & 0x00ff) | ((cpu->PC + 2) & 0xff00));
+        }
         cpu->PC = cpu->operand_address;
     }
 }
@@ -1631,11 +1687,19 @@ void BEQ(CPU* cpu)
 
     cpu->cycle = 2;
 
+    // * "The third CPU cycle of branch instructions should dummy read from the byte following the operand."
+    cpu_read_byte(cpu, cpu->PC + 2);
+
     if (cpu->P.Z)
     {
         cpu->cycle++;
         if (((cpu->PC + 2) & 0xff00) != ((cpu->operand_address + 2) & 0xff00))
+        {
+            // * "The fourth CPU cycle of branch instructions (if the branch crosses a page boundary)
+            // * should dummy read from the location of the PC before correcting the high byte."
             cpu->cycle++;
+            cpu_read_byte(cpu, ((cpu->operand_address + 2) & 0x00ff) | ((cpu->PC + 2) & 0xff00));
+        }
         cpu->PC = cpu->operand_address;
     }
 }
