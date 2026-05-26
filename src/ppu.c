@@ -24,6 +24,8 @@ void ppu_reset(PPU* ppu)
 
     ppu->horizontal_increment = ppu->vertical_increment = false;
 
+    ppu->should_corrupt_oam = false;
+
     ppu->io_open_bus = 0;
     memset(ppu->io_open_bus_decay, 0, sizeof(ppu->io_open_bus_decay));
 }
@@ -506,7 +508,7 @@ void ppu_cycle(PPU* ppu)
                                 ppu->oamaddr_m++;
                                 ppu->secondary_oam_addr++;
 
-                                if (ppu->oamaddr_n == 0)
+                                if (ppu->oamaddr_n == 0 || ppu->cycle == 66)
                                     ppu->sprite_0_prepared = true;
 
                                 if ((ppu->secondary_oam_addr & 0b11) == 0)
@@ -592,8 +594,7 @@ void ppu_cycle(PPU* ppu)
     }
 
     if (ppu->scanline == ppu_prerender_scanline(ppu) && ppu->cycle == 1)
-        ppu->PPUSTATUS.vblank = ppu->PPUSTATUS.sprite_0_hit = ppu->PPUSTATUS.sprite_overflow =
-        ppu->nes->cpu.nmi = false;
+        ppu->PPUSTATUS.vblank = ppu->PPUSTATUS.sprite_0_hit = ppu->PPUSTATUS.sprite_overflow = false;
 
     if (ppu->nes->cpu.nmi_latch < 5)    ppu->nes->cpu.nmi_latch++;
 
@@ -610,7 +611,10 @@ void ppu_cycle(PPU* ppu)
 
     if (ppu_rendering_enabled(ppu) != ppu->last_frame_rendering_enabled)
     {
-        ppu_rendering_enabled(ppu) = ppu->last_frame_rendering_enabled;
+        if (ppu_in_visible_scanline(ppu) && ppu->rendering_enabled)
+            ppu->should_corrupt_oam = true;
+
+        ppu->rendering_enabled = ppu->last_frame_rendering_enabled;
 
         if (!ppu_rendering_enabled(ppu)) // Rendering just got disabled
         {
@@ -636,6 +640,13 @@ void ppu_cycle(PPU* ppu)
             if (ppu->odd_frame && ppu->PPUMASK.enable_bg)
                 ppu->cycle++;
         }
+    }
+
+    if (ppu_rendering_enabled(ppu) && ppu_in_visible_scanline(ppu) && ppu->should_corrupt_oam) //  && ppu->cycle == 0 && (ppu->scanline == ppu_prerender_scanline(ppu) || ppu->scanline <= 339))
+    {
+        for (uint8_t i = 0; i < 8; i++)
+            ppu->oam_memory[i + ((ppu->oamaddr_n << 2) | (ppu->oamaddr_m & 0b11))] = ppu->oam_memory[i];
+        ppu->should_corrupt_oam = false;
     }
 
     ppu_io_open_bus_cycle(ppu);
