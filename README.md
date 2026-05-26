@@ -38,7 +38,7 @@ SimpleNES is a simple, work in progress nes emulator. It is designed to run clas
 - ***Mapper 07***: 
    - [x] **AxROM**
 - ***Mapper 71***: 
-   - [x] **UxROM** (emulated like mapper 2)
+   - [x] **UxROM**
 
 ---
 
@@ -110,9 +110,3 @@ Suggestions and bug reports can be submitted to [Issues](https://github.com/Etie
 
 ## License
 This project is licensed under the MIT License. See the `LICENSE` file for details.
-
----
-
-## Acknowledgments
-- Special shoutout to the NESdev community for their great wiki and test ROMs.
-- Inspired by the Mesen emulator.

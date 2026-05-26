@@ -1,9 +1,11 @@
 #include "nes.h"
+#include "cpu.h"
 #include "ines.h"
 
 #include <stdlib.h>
 #include <stdbool.h>
 #include <stdio.h>
+#include <string.h>
 
 NES nes_create()
 {
@@ -218,6 +220,20 @@ void nes_load_game(NES* nes, char* path_to_rom)
     printf("    Mapper: %u\n", mapper_number);
 
     nes->system = (header.flags_9.tv_system & 1) | (header.flags_10.tv_system == 2) | (header.flags_12 & 1);
+    // * We can't know for sure which system it is...
+    // * then use the file name:
+    // * Europe/Australia: PAL
+    // * else: NTSC
+    if (nes->system == TV_NTSC)
+    {
+        const char* filename = path_to_rom;
+        for (size_t i = 0; path_to_rom[i]; i++)
+            if (path_to_rom[i] == '/' || path_to_rom[i] == '\\')
+                filename = &path_to_rom[i + 1];
+        for (size_t i = 0; i < sizeof(pal_region_rom_names) / sizeof(pal_region_rom_names[0]); i++)
+            if (strcasestr(path_to_rom, pal_region_rom_names[i]))
+                nes->system = TV_PAL;
+    }
     printf("    TV system: %s\n", system_text[nes->system]);
 
     if (mapper_number == 71)    mapper_number = 2;

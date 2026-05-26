@@ -1,11 +1,12 @@
 #include "ines.h"
-#include "rp_2a03_apu.h"
-#include "rp_2a03_cpu.h"
+#include "apu.h"
+#include "cpu.h"
 #include "ppu.h"
 #include "nes.h"
 #include "emulation.h"
 #include "palettes.h"
 
+#include <SFML/Graphics/RenderWindow.h>
 #include <string.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -134,7 +135,7 @@ int main(int argc, char** argv)
             power_pressed = 0;
         }
 
-        if (sfKeyboard_isKeyPressed(sfKeyF11))
+        if (sfKeyboard_isKeyPressed(sfKeyF11) && window_focus)
             fullscreen_pressed++;
         else
             fullscreen_pressed = 0;

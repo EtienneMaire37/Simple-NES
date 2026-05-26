@@ -47,6 +47,8 @@ typedef struct RP_2A03_CPU
 {
     uint8_t memory_low[0x800];  // $0000-$07FF
 
+    int interrupt_cycle;
+
     // Registers
     uint8_t A, X, Y;    // Accumulator, X index, Y index
     uint16_t PC;        // Program counter
@@ -60,8 +62,6 @@ typedef struct RP_2A03_CPU
     CPU_ADDRESSING_MODE addressing_mode; // Addressing mode of current instruction
     uint8_t page_boundary_crossed;  // 0 or 1 | https://www.masswerk.at/6502/6502_instruction_set.html#opcodes-footnote1
 
-    bool nmi, nmi_last_requested_state, nmi_requested, nmi_last_requested;
-    uint8_t nmi_latch;
     bool dma;
     uint8_t dma_page;
     uint8_t dma_counter;
@@ -69,6 +69,9 @@ typedef struct RP_2A03_CPU
     uint32_t apu_counter;
 
     uint8_t open_bus;
+
+    bool nmi_line;
+    bool nmi_queued;
 
     NES* nes;
 } CPU;
@@ -121,6 +124,7 @@ uint16_t cpu_read_word(CPU* cpu, uint16_t address);
 void cpu_write_word(CPU* cpu, uint16_t address, uint16_t value);
 void cpu_cycle(CPU* cpu);
 void cpu_throw_interrupt(CPU* cpu, uint16_t handler_address, uint16_t return_address, bool b_flag, bool nmi);
+void cpu_set_nmi_line(CPU* cpu, bool state);
 
 void BIT(CPU* cpu);
 void CMP(CPU* cpu);

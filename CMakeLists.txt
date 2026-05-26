@@ -4,7 +4,7 @@ project(simple-nes C)
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
 
 set(CMAKE_C_STANDARD 99)
-set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -std=c99 -mno-ms-bitfields -O2 -fno-strict-aliasing")
+set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -std=c99 -mno-ms-bitfields -O2 -fno-strict-aliasing -Wall -Wextra -Werror -Wno-unused")
 
 include(FetchContent)
 FetchContent_Declare(CSFML
@@ -20,7 +20,7 @@ set(BIN_DIR bin)
 
 set(CMAKE_C_COMPILER gcc)
 
-file(GLOB SOURCES ${SRC_DIR}/main.c ${SRC_DIR}/nes.c ${SRC_DIR}/ppu.c ${SRC_DIR}/rp_2a03_apu.c ${SRC_DIR}/rp_2a03_cpu.c ${SRC_DIR}/emulation.c)
+file(GLOB SOURCES ${SRC_DIR}/main.c ${SRC_DIR}/nes.c ${SRC_DIR}/ppu.c ${SRC_DIR}/apu.c ${SRC_DIR}/cpu.c ${SRC_DIR}/emulation.c)
 
 add_executable(simple-nes ${SOURCES})
 

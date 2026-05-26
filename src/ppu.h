@@ -147,10 +147,11 @@ typedef struct RP_2C02_PPU
     int io_open_bus_decay[8];
 
     bool frame_finished;
-    bool can_nmi;
     bool horizontal_increment, vertical_increment;
 
     bool rendering_enabled, last_frame_rendering_enabled;
+
+    bool nmi_output;
 
     NES* nes;
 } PPU;

@@ -1,3 +1,4 @@
+#include "ines.h"
 #include "nes.h"
 #include "ppu.h"
 
@@ -17,10 +18,10 @@ void ppu_reset(PPU* ppu)
     ppu->odd_frame = false;
     ppu->rendering_enabled = ppu->last_frame_rendering_enabled = false;
 
-    ppu->scanline = 0;
+    ppu->scanline = 242;
     ppu->cycle = 1;
     ppu->frame_finished = false;
-    ppu->can_nmi = true;
+    ppu->nmi_output = true;
 
     ppu->horizontal_increment = ppu->vertical_increment = false;
 
@@ -90,7 +91,7 @@ uint8_t ppu_read_byte(PPU* ppu, uint16_t address)
             return ppu->nes->CHR_ROM_data[address % ppu->nes->CHR_ROM_size];
 
         default:
-            return ppu->io_open_bus;
+            return address & 0xff;
         }
     }
 
@@ -161,6 +162,9 @@ void ppu_write_byte(PPU* ppu, uint16_t address, uint8_t byte)
 
             case MP_AxROM:
                 ppu->nes->CHR_ROM_data[address % ppu->nes->CHR_ROM_size] = byte;
+                return;
+
+            case MP_UNSUPPORTED:
                 return;
             }
         }
@@ -473,13 +477,13 @@ void ppu_cycle(PPU* ppu)
                 ppu->sprite_in_range = false;
                 ppu->overflow_copy_counter = 0;
                 ppu->secondary_oam_addr = 0;
-                ppu->sprite_0_prepared = false;
             }
             if (ppu->cycle == 257)
             {
                 memcpy(&ppu->sprites_to_render[0], &ppu->secondary_oam_memory, 32);
                 ppu->num_sprites_to_render = (ppu->secondary_oam_addr >> 2);
                 ppu->sprite_0_rendered = ppu->sprite_0_prepared;
+                ppu->sprite_0_prepared = false;
             }
 
             if (ppu->cycle >= 65 && ppu->cycle <= 256)
@@ -596,18 +600,10 @@ void ppu_cycle(PPU* ppu)
     if (ppu->scanline == ppu_prerender_scanline(ppu) && ppu->cycle == 1)
         ppu->PPUSTATUS.vblank = ppu->PPUSTATUS.sprite_0_hit = ppu->PPUSTATUS.sprite_overflow = false;
 
-    if (ppu->nes->cpu.nmi_latch < 5)    ppu->nes->cpu.nmi_latch++;
-
     if (ppu->scanline == 241 && ppu->cycle == 1)
-    {
-        if (ppu->can_nmi)
-        {
-            ppu->PPUSTATUS.vblank = true;
-            if (ppu->PPUCTRL.nmi_enable) ppu->nes->cpu.nmi = true;
-            ppu->nes->cpu.nmi_latch = 0;
-        }
-    }
-    ppu->can_nmi = true;
+        ppu->PPUSTATUS.vblank = true;
+
+    cpu_set_nmi_line(&ppu->nes->cpu, !(ppu->PPUSTATUS.vblank && ppu->nmi_output));
 
     if (ppu_rendering_enabled(ppu) != ppu->last_frame_rendering_enabled)
     {

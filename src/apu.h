@@ -99,6 +99,6 @@ void apu_pulse_channel_update_smooth_timer(NES* nes, APU_PULSE_CHANNEL* channel)
 void apu_pulse_channel_handle_smooth_sequencing(NES* nes, APU_PULSE_CHANNEL* channel);
 void apu_init(APU* apu);
 float apu_get_pulse_channel_output(APU* apu, APU_PULSE_CHANNEL* channel, bool status);
-float apu_getchannel(APU* apu, uint8_t channel);
+float apu_getchannel(APU* apu, int8_t channel);
 float apu_pulse_out(APU* apu);
 void apu_destroy(APU* apu);

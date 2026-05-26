@@ -1,5 +1,5 @@
-#include "rp_2a03_apu.h"
-#include "rp_2a03_cpu.h"
+#include "apu.h"
+#include "cpu.h"
 #include "nes.h"
 
 bool audio_initialised = false, audio_destroyed = false;
@@ -223,9 +223,9 @@ float apu_get_pulse_channel_output(APU* apu, APU_PULSE_CHANNEL* channel, bool st
     return (channel->sequencer >> 7) * (channel->constant_volume ? channel->volume : channel->decay_volume);
 }
 
-float apu_getchannel(APU* apu, uint8_t channel)
+float apu_getchannel(APU* apu, int8_t channel)
 {
-    if (!(channel >= 0 && channel < 5))
+    if (!(channel >= 0 && channel <= 4))
         return 0;
 
     switch (channel)

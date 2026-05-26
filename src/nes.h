@@ -1,7 +1,7 @@
 #pragma once
 
-#include "rp_2a03_cpu.h"
-#include "rp_2a03_apu.h"
+#include "cpu.h"
+#include "apu.h"
 #include "ppu.h"
 #include "ines.h"
 
@@ -62,6 +62,12 @@ static const sfKeyCode keymap[8] =
     sfKeyDown,   // Down
     sfKeyLeft,   // Left
     sfKeyRight   // Right
+};
+
+static const char* pal_region_rom_names[] =
+{
+    "(Europe)",
+    "(Australia)"
 };
 
 NES nes_create();
