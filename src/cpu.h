@@ -70,8 +70,10 @@ typedef struct RP_2A03_CPU
 
     uint8_t open_bus;
 
-    bool nmi_line;
+    bool nmi_line, old_nmi_line;
     bool nmi_queued;
+
+    int instructions_since_cli;
 
     NES* nes;
 } CPU;

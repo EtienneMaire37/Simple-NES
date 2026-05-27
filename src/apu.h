@@ -64,6 +64,8 @@ typedef struct RP_2A03_APU
     uint64_t total_cycles;
     uint64_t cpu_cycles;
 
+    bool frame_interrupt_flag;
+
     APU_PULSE_CHANNEL pulse1;
     APU_PULSE_CHANNEL pulse2;
 

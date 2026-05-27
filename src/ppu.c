@@ -16,12 +16,13 @@ void ppu_reset(PPU* ppu)
 
     ppu->w = 0;
     ppu->odd_frame = false;
-    ppu->rendering_enabled = ppu->last_frame_rendering_enabled = false;
+    ppu->last_frame_rendering_enabled = false;
 
-    ppu->scanline = 242;
-    ppu->cycle = 1;
+    ppu->scanline = 0;
+    ppu->cycle = 0;
     ppu->frame_finished = false;
-    ppu->nmi_output = true;
+    ppu->nmi_output = false;
+    cpu_set_nmi_line(&ppu->nes->cpu, !(ppu->PPUSTATUS.vblank && ppu->nmi_output));
 
     ppu->horizontal_increment = ppu->vertical_increment = false;
 
@@ -244,18 +245,13 @@ uint8_t ppu_read_nametable(PPU* ppu, uint8_t nametable, uint16_t bg_tile)
 
 void ppu_cycle(PPU* ppu)
 {
-    ppu->cycle++;
-    if (ppu->cycle > 340)
-    {
-        ppu->cycle = 0;
-        ppu->scanline++;
-        if (ppu->scanline > ppu_prerender_scanline(ppu))
-        {
-            ppu->scanline = 0;
-            memcpy(ppu->screen_buffer, ppu->screen, 256 * 240 * 4);
-            ppu->frame_finished = true;
-        }
-    }
+    if (ppu->scanline == ppu_prerender_scanline(ppu) && ppu->cycle == 1)
+        ppu->PPUSTATUS.vblank = ppu->PPUSTATUS.sprite_0_hit = ppu->PPUSTATUS.sprite_overflow = false;
+
+    if (ppu->scanline == 241 && ppu->cycle == 1)
+        ppu->PPUSTATUS.vblank = true;
+
+    cpu_set_nmi_line(&ppu->nes->cpu, !(ppu->PPUSTATUS.vblank && ppu->nmi_output));
 
     if (ppu->scanline < 240)
     {
@@ -376,8 +372,6 @@ void ppu_cycle(PPU* ppu)
                     color_code = ppu_read_palette(ppu, PL_SPRITE, 0, 0);
             }
 
-            if (ppu->PPUMASK.grayscale)
-                color_code &= 0x30;
             uint8_t r = ppu->ntsc_palette[(color_code * 3 + 0) % 192], g = ppu->ntsc_palette[(color_code * 3 + 1) % 192], b = ppu->ntsc_palette[(color_code * 3 + 2) % 192];
             if ((ppu->PPUMASK.emphasize_red || ppu->PPUMASK.emphasize_green || ppu->PPUMASK.emphasize_blue) && (color_code & 0x0f) != 0x0f)
             {
@@ -597,20 +591,10 @@ void ppu_cycle(PPU* ppu)
         }
     }
 
-    if (ppu->scanline == ppu_prerender_scanline(ppu) && ppu->cycle == 1)
-        ppu->PPUSTATUS.vblank = ppu->PPUSTATUS.sprite_0_hit = ppu->PPUSTATUS.sprite_overflow = false;
-
-    if (ppu->scanline == 241 && ppu->cycle == 1)
-        ppu->PPUSTATUS.vblank = true;
-
-    cpu_set_nmi_line(&ppu->nes->cpu, !(ppu->PPUSTATUS.vblank && ppu->nmi_output));
-
     if (ppu_rendering_enabled(ppu) != ppu->last_frame_rendering_enabled)
     {
-        if (ppu_in_visible_scanline(ppu) && ppu->rendering_enabled)
+        if (ppu_in_visible_scanline(ppu) && ppu_rendering_enabled(ppu))
             ppu->should_corrupt_oam = true;
-
-        ppu->rendering_enabled = ppu->last_frame_rendering_enabled;
 
         if (!ppu_rendering_enabled(ppu)) // Rendering just got disabled
         {
@@ -626,7 +610,7 @@ void ppu_cycle(PPU* ppu)
         }
     }
 
-    ppu->last_frame_rendering_enabled = (ppu->PPUMASK.enable_bg || ppu->PPUMASK.enable_sprites);
+    ppu->last_frame_rendering_enabled = ppu_rendering_enabled(ppu);
 
     if (ppu->nes->system == TV_NTSC)
     {
@@ -646,4 +630,17 @@ void ppu_cycle(PPU* ppu)
     }
 
     ppu_io_open_bus_cycle(ppu);
+
+    ppu->cycle++;
+    if (ppu->cycle > 340)
+    {
+        ppu->cycle = 0;
+        ppu->scanline++;
+        if (ppu->scanline > ppu_prerender_scanline(ppu))
+        {
+            ppu->scanline = 0;
+            memcpy(ppu->screen_buffer, ppu->screen, 256 * 240 * 4);
+            ppu->frame_finished = true;
+        }
+    }
 }

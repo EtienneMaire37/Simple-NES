@@ -8,8 +8,6 @@
 #include <SFML/Graphics.h>
 #include <stdbool.h>
 
-#define NES_CREATED_MAGIC_DWORD  0x12345678
-
 #define NTSC_MASTER_FREQUENCY       (236250000 / 11.f) // Hz
 #define NTSC_CPU_FREQUENCY          1789773 // Hz
 
@@ -48,8 +46,6 @@ typedef struct NES
     bool key_strobe;
 
     TV_SYSTEM system;
-
-    uint32_t created;   // To check if the nes has been initialized
 } NES;
 
 static const sfKeyCode keymap[8] =

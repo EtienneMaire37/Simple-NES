@@ -149,14 +149,14 @@ typedef struct RP_2C02_PPU
     bool frame_finished;
     bool horizontal_increment, vertical_increment;
 
-    bool rendering_enabled, last_frame_rendering_enabled;
+    bool last_frame_rendering_enabled;
 
     bool nmi_output;
 
     NES* nes;
 } PPU;
 
-#define ppu_rendering_enabled(ppu_ptr)      (ppu_ptr)->rendering_enabled
+#define ppu_rendering_enabled(ppu_ptr)      ((ppu_ptr)->PPUMASK.enable_bg || (ppu_ptr)->PPUMASK.enable_sprites)
 #define ppu_forced_blanking(ppu_ptr)        (!ppu_rendering_enabled(ppu_ptr))
 
 #define ppu_prerender_scanline(ppu_ptr)     ((ppu_ptr)->nes->system == TV_NTSC ? 261 : 311)

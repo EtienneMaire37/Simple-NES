@@ -4,6 +4,9 @@
 
 bool audio_initialised = false, audio_destroyed = false;
 
+#define PUT(n) (2 * (n) + 1)
+#define GET(n) (2 * (n))
+
 void apu_reset(APU* apu)
 {
     apu_init_pulse_channel(apu->nes, &apu->pulse1);
@@ -14,6 +17,8 @@ void apu_reset(APU* apu)
     *(uint8_t*)&apu->status = 0;
     apu->samples = 0;
     apu->total_cycles = 0;
+
+    apu->frame_interrupt_flag = false;
 }
 
 void apu_init_pulse_channel(NES* nes, APU_PULSE_CHANNEL* channel)
@@ -137,20 +142,20 @@ void apu_cycle(APU* apu)
     {
         if (apu->nes->system == TV_NTSC)
         {
-            if (apu->cpu_cycles == 7456.5 * 2 || apu->cpu_cycles == 18640.5 * 2)
+            if (apu->cpu_cycles == PUT(7456) || apu->cpu_cycles == PUT(18640))
                 apu_half_frame(apu);
 
-            if (apu->cpu_cycles == 3728.5 * 2 || apu->cpu_cycles == 7456.5 * 2 ||
-                apu->cpu_cycles == 11185.5 * 2 || apu->cpu_cycles == 18640.5 * 2)
+            if (apu->cpu_cycles == PUT(3728) || apu->cpu_cycles == PUT(7456) ||
+                apu->cpu_cycles == PUT(11185) || apu->cpu_cycles == PUT(18640))
                 apu_quarter_frame(apu);
         }
         else
         {
-            if (apu->cpu_cycles == 8313.5 * 2 || apu->cpu_cycles == 20782.5 * 2)
+            if (apu->cpu_cycles == PUT(8313) || apu->cpu_cycles == PUT(20782))
                 apu_half_frame(apu);
 
-            if (apu->cpu_cycles == 4156.5 * 2 || apu->cpu_cycles == 8313.5 * 2 ||
-                apu->cpu_cycles == 12469.5 * 2 || apu->cpu_cycles == 20782.5 * 2)
+            if (apu->cpu_cycles == PUT(4156) || apu->cpu_cycles == PUT(8313) ||
+                apu->cpu_cycles == PUT(12469) || apu->cpu_cycles == PUT(20782))
                 apu_quarter_frame(apu);
         }
     }
@@ -158,16 +163,27 @@ void apu_cycle(APU* apu)
     {
         if (apu->nes->system == TV_NTSC)
         {
-            if (apu->cpu_cycles == 7456.5 * 2 || apu->cpu_cycles == 14914.5 * 2)
+            if (apu->cpu_cycles == PUT(7456) || apu->cpu_cycles == PUT(14914))
                 apu_half_frame(apu);
 
-            if (apu->cpu_cycles == 3728.5 * 2 || apu->cpu_cycles == 7456.5 * 2 ||
-                apu->cpu_cycles == 11185.5 * 2 || apu->cpu_cycles == 14914.5 * 2)
+            if (apu->cpu_cycles == PUT(3728) || apu->cpu_cycles == PUT(7456) ||
+                apu->cpu_cycles == PUT(11185) || apu->cpu_cycles == PUT(14914))
                 apu_quarter_frame(apu);
+
+            if ((apu->cpu_cycles == GET(14914) || apu->cpu_cycles == PUT(14914)  || apu->cpu_cycles == GET(0)) && !apu->irq_inhibit)
+                apu->frame_interrupt_flag = true;
         }
         else
         {
+            if (apu->cpu_cycles == PUT(7456) || apu->cpu_cycles == PUT(14914))
+                apu_half_frame(apu);
 
+            if (apu->cpu_cycles == PUT(4153) || apu->cpu_cycles == PUT(8313) ||
+                apu->cpu_cycles == PUT(12469) || apu->cpu_cycles == PUT(16626))
+                apu_quarter_frame(apu);
+
+            if ((apu->cpu_cycles == GET(16626) || apu->cpu_cycles == PUT(16626)  || apu->cpu_cycles == GET(0)) && !apu->irq_inhibit)
+                apu->frame_interrupt_flag = true;
         }
     }
 }

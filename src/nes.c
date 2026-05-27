@@ -21,8 +21,6 @@ NES nes_create()
 
     nes.PRG_RAM_data = NULL;
 
-    nes.created = NES_CREATED_MAGIC_DWORD;
-
     return nes;
 }
 
@@ -33,6 +31,8 @@ void nes_init(NES* nes)
     nes->apu.nes = nes;
 
     apu_init(&nes->apu);
+
+    memset(nes->ppu.screen_buffer, 0, sizeof(nes->ppu.screen_buffer));
 }
 
 void nes_init_mmc1(NES* nes)
@@ -58,12 +58,6 @@ void nes_destroy(NES* nes)
 
 void nes_reset(NES* nes)
 {
-    if (nes->created != NES_CREATED_MAGIC_DWORD)
-    {
-        printf("NES object used while not initialized\n");
-        return;
-    }
-
     nes_init_mmc1(nes);
 
     cpu_reset(&nes->cpu);
@@ -76,12 +70,6 @@ void nes_reset(NES* nes)
 
 void nes_power_up(NES* nes)
 {
-    if (nes->created != NES_CREATED_MAGIC_DWORD)
-    {
-        printf("NES object used while not initialized\n");
-        return;
-    }
-
     nes_init_mmc1(nes);
 
     cpu_power_up(&nes->cpu);
@@ -107,12 +95,6 @@ void nes_handle_controls(NES* nes)
 
 void nes_cycle(NES* nes)
 {
-    if (nes->created != NES_CREATED_MAGIC_DWORD)
-    {
-        printf("NES object used while not initialized\n");
-        return;
-    }
-
     if (nes->key_strobe)
         nes->key_status = nes->key_status_control;
 
@@ -132,12 +114,6 @@ void nes_cycle(NES* nes)
 
 void nes_load_game(NES* nes, char* path_to_rom)
 {
-    if (nes->created != NES_CREATED_MAGIC_DWORD)
-    {
-        printf("NES object used while not initialized\n");
-        return;
-    }
-
     printf("Loading rom \"%s\"\n", path_to_rom);
 
     struct iNES_HEADER header;

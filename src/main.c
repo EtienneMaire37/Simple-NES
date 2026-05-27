@@ -65,6 +65,8 @@ int main(int argc, char** argv)
     sfImage* screen_pixels = sfImage_createFromPixels(256, 240, (sfUint8*)&nes.ppu.screen_buffer);
     sfRectangleShape_setTexture(screen_rect, screen_texture, false);
 
+    emulation_running = true;
+
     sfClock* timer = sfClock_create();
     while (sfRenderWindow_isOpen(window))
     {

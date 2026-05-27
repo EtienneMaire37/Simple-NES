@@ -21,7 +21,9 @@ void cpu_reset(CPU* cpu)
     cpu->interrupt_cycle = INT32_MIN;
 
     cpu->nmi_queued = false;
-    cpu->nmi_line = 0;
+    cpu->nmi_line = cpu->old_nmi_line = 0;
+
+    cpu->instructions_since_cli = 1;
 }
 
 void cpu_power_up(CPU* cpu)
@@ -55,6 +57,7 @@ static inline uint8_t _cpu_read_byte(CPU* cpu, uint16_t address)
                 cpu->nes->ppu.w = 0;
                 tmp = *(uint8_t*)&cpu->nes->ppu.PPUSTATUS;
                 cpu->nes->ppu.PPUSTATUS.vblank = 0;
+                cpu_set_nmi_line(cpu, 1);
                 ppu_reset_io_open_bus_decay(&cpu->nes->ppu, 0xe0);
                 cpu->nes->ppu.io_open_bus = (tmp & 0xe0) | (cpu->nes->ppu.io_open_bus & 0x1f);
                 return cpu->nes->ppu.io_open_bus;
@@ -201,6 +204,7 @@ void cpu_write_byte(CPU* cpu, uint16_t address, uint8_t value)
                 *(uint8_t*)&cpu->nes->ppu.PPUCTRL = value;
                 cpu->nes->ppu.t.nametable_select = (value & 3);
                 cpu->nes->ppu.nmi_output = !!(value & 0x80);
+                cpu_set_nmi_line(cpu, !(cpu->nes->ppu.PPUSTATUS.vblank && cpu->nes->ppu.nmi_output));
                 return;
             case 0x2001:    // PPUMASK
                 *(uint8_t*)&cpu->nes->ppu.PPUMASK = value;
@@ -245,7 +249,6 @@ void cpu_write_byte(CPU* cpu, uint16_t address, uint8_t value)
                 return;
             case 0x2007:    // PPUDATA
                 ppu_write_byte(&cpu->nes->ppu, *(uint16_t*)&cpu->nes->ppu.v, value);
-                // printf("Wrote 0x%x at address 0x%x on the ppu bus\n", value, *(uint16_t*)&cpu->nes->ppu.v);
                 if (ppu_is_rendering(&cpu->nes->ppu))
                     cpu->nes->ppu.horizontal_increment = cpu->nes->ppu.vertical_increment = true;
                 else
@@ -397,7 +400,6 @@ void cpu_write_byte(CPU* cpu, uint16_t address, uint8_t value)
                     cpu->nes->ppu.mirroring = MR_HORIZONTAL;
                     break;
                 }
-                // printf("MMC1: %s mirroring selected\n", mirroring_text[cpu->nes->ppu.mirroring]);
                 return;
             }
 
@@ -546,14 +548,12 @@ uint16_t cpu_fetch_operands(CPU* cpu, CPU_INSTRUCTION instruction)
 
 void cpu_set_nmi_line(CPU* cpu, bool state)
 {
-    // * Pull /NMI to low
-    if (cpu->nmi_line && !state)
-        cpu->nmi_queued = true;
     cpu->nmi_line = state;
 }
 
 void cpu_cycle(CPU* cpu)
 {
+    bool last_cycle = cpu->cycle == 0;
     if (cpu->cycle == 0)
     {
         if (cpu->dma)
@@ -566,6 +566,7 @@ void cpu_cycle(CPU* cpu)
         }
         else
         {
+            cpu->instructions_since_cli++;
             uint8_t opcode = cpu_read_byte(cpu, cpu->PC);
             CPU_INSTRUCTION instruction = cpu_instructions[opcode];
             cpu->operand_address = cpu_fetch_operands(cpu, instruction);
@@ -575,29 +576,48 @@ void cpu_cycle(CPU* cpu)
                 // * Illegal instruction
                 cpu->cycle = 1;
                 cpu->PC++; // * Assume all NOPs
-                return;
             }
-            cpu->addressing_mode = instruction.addressing_mode;
-            (*instruction.instruction_handler)(cpu);
-            cpu->PC += instruction_length[instruction.addressing_mode];
+            else
+            {
+                cpu->addressing_mode = instruction.addressing_mode;
+                (*instruction.instruction_handler)(cpu);
+                cpu->PC += instruction_length[instruction.addressing_mode];
 
-            LOG(" | %s\n", addressing_mode_text[instruction.addressing_mode]);
+                LOG(" | %s\n", addressing_mode_text[instruction.addressing_mode]);
+            }
+        }
+    }
+    if (cpu->nes->apu.frame_interrupt_flag && !cpu->P.I && cpu->instructions_since_cli >= 1)
+    {
+        if (last_cycle)
+        {
+            cpu_throw_interrupt(cpu, cpu_read_word(cpu, CPU_IRQ_VECTOR), cpu->PC, false, false);
+            cpu->P.I = true;
+            cpu->interrupt_cycle = 0;
+            cpu->nes->apu.frame_interrupt_flag = false;
         }
     }
     if (cpu->nmi_queued)
     {
-        if (cpu->interrupt_cycle >= 1 && cpu->interrupt_cycle < 5) // * Interrupt hijack
+        if (cpu->interrupt_cycle >= 0 && cpu->interrupt_cycle < 4) // * Interrupt hijack
+        {
             cpu->PC = cpu_read_word(cpu, CPU_NMI_VECTOR);
+            cpu->nmi_queued = false;
+        }
         else
         {
-            uint16_t cycles = cpu->cycle + 7;
-            cpu_throw_interrupt(cpu, cpu_read_word(cpu, CPU_NMI_VECTOR), cpu->PC, false, true);
-            cpu->P.I = true;
-            cpu->interrupt_cycle = 1 - cpu->cycle;
-            cpu->cycle = cycles;
+            if (last_cycle)
+            {
+                cpu_throw_interrupt(cpu, cpu_read_word(cpu, CPU_NMI_VECTOR), cpu->PC, false, true);
+                cpu->P.I = true;
+                cpu->interrupt_cycle = 0;
+                cpu->nmi_queued = false;
+            }
         }
-        cpu->nmi_queued = false;
     }
+    if (!cpu->nmi_line && cpu->old_nmi_line)
+        cpu->nmi_queued = true;
+    cpu->old_nmi_line = cpu->nmi_line;
     cpu->cycle--;
     if (cpu->interrupt_cycle != INT32_MIN)
     {
@@ -723,6 +743,8 @@ void CLI(CPU* cpu)
     cpu->P.I = 0;
 
     cpu->cycle = 2;
+
+    cpu->instructions_since_cli = 0;
 }
 
 void SEI(CPU* cpu)
